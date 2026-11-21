@@ -48,9 +48,15 @@ def get_images_from_html(html, base_url):
     return abs_url
 
 def extract_page_data(html: str, page_url: str) -> PageData:
-    url = normalize_url(page_url)
+    url = page_url
     heading = get_heading_from_html(html)
     first_p = get_first_paragraph_from_html(html)
-    
-
-    
+    links = get_urls_from_html(html, page_url)
+    imgs = get_images_from_html(html, page_url)    
+    return {
+            "url": url,
+            "heading": heading,
+            "first_paragraph": first_p,
+            "outgoing_links": links,
+            "image_urls": imgs,
+            }
