@@ -209,7 +209,7 @@ class TestCrawl(unittest.TestCase):
         self.assertEqual(actual, expected)
 
     def test_normalize_url(self):
-            input_url = "https://www.boot.dev/blog/path"
+            input_url = "https://www.boot.dev/blog/path/"
             actual = crawl.normalize_url(input_url)
             expected = "www.boot.dev/blog/path"
             self.assertEqual(actual, expected)
