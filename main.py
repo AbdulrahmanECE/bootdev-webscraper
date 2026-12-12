@@ -1,20 +1,26 @@
 import sys
-from crawl import crawl_page
+import time
+import asyncio
+from crawl import crawl_site_async
 
-def main():
+async def main():
     print("Hello from webscraper!")
 
     if len(sys.argv) < 2:
         print("no website provided")
         sys.exit(1)
-    elif len(sys.argv) > 2:
+    elif len(sys.argv) > 3:
         print("too many arguments provided")
         sys.exit(1)
 
     base_url = sys.argv[1]
+    max_concurrency = int(sys.argv[2]) if len(sys.argv) == 3 else 1
     print(f"starting crawl of: {base_url}")
 
-    page_data = crawl_page(base_url)
+    start = time.perf_counter()
+    page_data = await crawl_site_async(base_url, max_concurrency)
+    elapsed = time.perf_counter() - start
+    print(f"Finished in {elapsed:.2f} seconds")
     print(f"Found {len(page_data)} pages:")
     print("---------------------------------------------------------")
     for page in page_data.values():
@@ -22,4 +28,4 @@ def main():
     print("---------------------------------------------------------")
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
