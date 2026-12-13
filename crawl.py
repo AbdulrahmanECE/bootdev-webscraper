@@ -13,7 +13,7 @@ class PageData(TypedDict):
     image_urls: list[str]
 
 class AsyncCrawler():
-    def __init__(self, base_url, max_concurrency=1):
+    def __init__(self, base_url, max_concurrency=1, max_pages=None):
         self.base_url = base_url
         self.base_domain = urlsplit(self.base_url).netloc 
         self.page_data = {}
@@ -22,6 +22,10 @@ class AsyncCrawler():
         self.max_concurrency = max_concurrency
         self.semaphore = asyncio.Semaphore(self.max_concurrency)
         self.session = None
+        self.max_pages = max_pages
+        self.should_stop = False
+        self.all_tasks = set()
+        
 
     async def __aenter__(self):
         self.session = aiohttp.ClientSession()
@@ -31,9 +35,18 @@ class AsyncCrawler():
         await self.session.close()
 
     async def add_page_visit(self, normalized_url):
+        if self.should_stop == True:
+            return False
+
         async with self.lock:
             if normalized_url in self.visited:
                 return False
+            
+            if len(self.visited) >= self.max_pages:
+                self.should_stop = True
+                print("Reached maximum number of pages to crawl.")
+                return False
+            
             else:
                 self.visited.add(normalized_url)
                 return True
@@ -55,49 +68,55 @@ class AsyncCrawler():
             return None
 
     async def crawl_page(self, current_url: str | None) -> dict[str, PageData]:
-    
-        if current_url is None:
-            current_url = self.base_url      
-
-        if urlsplit(current_url).netloc != self.base_domain:
+        if self.should_stop == True:
             return
-        
-        normalized_url = normalize_url(current_url)
-        if await self.add_page_visit(normalized_url) == False:
-            return
+        try:  
+            if current_url is None:
+                current_url = self.base_url      
 
-        async with self.semaphore:
-            try: 
-                c_html = await self.get_html(current_url)
-                if c_html == None:
-                    return
-        
-            except Exception as e:
-                print(f"get html failed: {e}:")
-                return  
+            if urlsplit(current_url).netloc != self.base_domain:
+                return
+            
+            normalized_url = normalize_url(current_url)
+            if await self.add_page_visit(normalized_url) == False:
+                return
 
-        dots = "." * ((len(self.page_data) % 5) + 1)
-        print(f"\rCrawling{dots:<5}", end="", flush=False)  
+            async with self.semaphore:
+                try: 
+                    c_html = await self.get_html(current_url)
+                    if c_html == None:
+                        return
+            
+                except Exception as e:
+                    print(f"get html failed: {e}:")
+                    return  
 
-        
-        data = extract_page_data(c_html, current_url)
-        async with self.lock:
-            self.page_data[normalized_url] = data
-        links = data["outgoing_links"]
-        tasks = []
-        for link in links:
-            task = asyncio.create_task(self.crawl_page(link))
-            tasks.append(task)
-        await asyncio.gather(*tasks)
+            # dots = "." * ((len(self.page_data) % 5) + 1)
+            # print(f"\rCrawling{dots:<5}", end="", flush=False)  
+            print(f"Crawling: {current_url}")
 
+            
+            data = extract_page_data(c_html, current_url)
+            async with self.lock:
+                self.page_data[normalized_url] = data
+            links = data["outgoing_links"]
+            tasks = []
+            for link in links:
+                task = asyncio.create_task(self.crawl_page(link))
+                self.all_tasks.add(task)
+                tasks.append(task)
+            await asyncio.gather(*tasks)
+        finally:
+            self.all_tasks.discard(asyncio.current_task())
+            
     async def crawl(self):
         await self.crawl_page(self.base_url)
         return self.page_data
 
 
 
-async def crawl_site_async(base_url, max_concurrency=1):
-    async with AsyncCrawler(base_url, max_concurrency) as crawler:
+async def crawl_site_async(base_url, max_concurrency=None, max_pages=None):
+    async with AsyncCrawler(base_url, max_concurrency, max_pages) as crawler:
         return await crawler.crawl()
 
 def normalize_url(url: str) -> str:
