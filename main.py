@@ -2,6 +2,7 @@ import sys
 import time
 import asyncio
 from crawl import crawl_site_async
+from json_report import write_json_report
 
 async def main():
     print("Hello from webscraper!")
@@ -24,10 +25,14 @@ async def main():
     elapsed = time.perf_counter() - start
     print(f"Finished in {elapsed:.2f} seconds")
     print(f"Found {len(page_data)} pages:")
+    ''' 
     print("---------------------------------------------------------")
     for page in page_data.values():
         print(f"- {page['url']}: {len(page['outgoing_links'])} outgoing links")
     print("---------------------------------------------------------")
+    '''
+
+    write_json_report(page_data)
 
 if __name__ == "__main__":
     asyncio.run(main())

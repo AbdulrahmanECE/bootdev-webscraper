@@ -93,7 +93,7 @@ class AsyncCrawler():
 
             # dots = "." * ((len(self.page_data) % 5) + 1)
             # print(f"\rCrawling{dots:<5}", end="", flush=False)  
-            print(f"Crawling: {current_url}")
+            # print(f"Crawling: {current_url}")
 
             
             data = extract_page_data(c_html, current_url)
